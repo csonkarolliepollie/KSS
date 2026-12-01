@@ -1,0 +1,33 @@
+# Host facts for THIS installation of KSS.
+#
+# The code is identical on every machine; this file is what differs. Edit it for
+# yours. An empty value means "this installation does not have one". That is a
+# fact, and the tools skip the step and say so -- it is never a failure, and
+# never a licence to guess a default.
+
+[instance]
+# Which machine these settings describe, so a settings file copied onto the
+# wrong host is obvious rather than silently wrong.
+host = ""
+
+[projects]
+# Where projects live. Ordered; the first is where new_project.py creates one
+# unless told otherwise with --root. Example: roots = ["/srv"]
+roots = []
+
+[forge]
+# The git forge organisation whose repositories documents name, and the file
+# holding its token. Empty means the repository check reports itself
+# unconfigured -- never that it passed.
+org = ""
+credentials = ""
+
+[shape.exempt]
+# Component docs carrying state, deferred by name with a dated reason rather
+# than silently (SPEC §9). Leave empty: empty means strict, and a component doc
+# is cheapest to keep in shape from its first commit.
+
+[tools]
+# The briefing tool session_orient.py runs at session start. Empty means the
+# hook falls back to the primer alone rather than emitting nothing.
+brief = ""

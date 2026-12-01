@@ -1,0 +1,98 @@
+# KSS machine-readable contract. Authoritative for parsers/validators.
+# Format: YAML — the same parser that reads STATE.md front matter reads this;
+# human- and machine-readable; no new dependency. The one thing YAML can't express —
+# the markdown structure of a STATE.md body — is given as an embedded grammar below.
+version: 1
+promoted: 2026-06-14
+
+epistemic_tags: [known, inferred, hoped, myth]   # the only legal tags; lowercase canonical
+confidence_allowed_on: [known, inferred]          # never on hoped/myth (DB CHECK enforces)
+
+persist_verbs:
+  append:               {effect: additive,                canon: false}
+  replace:              {effect: overwrite,               canon: true, requires: human}
+  allocate-src:         {effect: mint-SRC-NNNN,           canon: true, requires: human}
+  system-prompt-update: {effect: model-standing-behavior, canon: true, requires: human}
+
+state_md:
+  front_matter:                 # YAML block atop every <project>\STATE.md
+    required: [id, name, type, status, phase, lives_at, what]
+    # `depends_on`: the project ids this one needs read alongside it, so a
+    # session starting cold reads THIS project and its neighbours rather than
+    # everything on the machine. Consumed by a briefing tool.
+    # Distinct from `blocked_on`, which is what stops progress; a dependency
+    # is what you must understand, not what you are waiting for.
+    optional: [focus, next, blocked_on, depends_on, last_shipped, backlog,
+               open_questions]
+    type_enum: [project, service, concept]
+    # `paused` implies intent to resume; a dormant
+    # project is neither paused nor superseded -- it is simply not being worked
+    # on and may never be again. Saying so is what lets the roll-up show every
+    # project without the inactive ones reading as neglect.
+    status_enum: [planning, building, shipped, paused, dormant, superseded]
+  body_sections: [Current, Decided, Superseded, Open]   # in this order
+  write_access:
+    free_append:   [Current, Open]        # models may write
+    human_promote: [Decided, Superseded]
+
+constraints_md:                 # kss/CONSTRAINTS.md -- the SPEC 7 named exception
+  free_append:   [rows]         # a pointer at a promoted decision is not a promotion
+  human_promote: [topic_list]   # adding a topic is a taxonomy change
+  unscoped_read: true           # read for every project, not just the current one
+  joint_budget:                 # shared with proposals/TRIED_AND_REJECTED.md
+    files:   [kss/PRIMER.md, kss/CONSTRAINTS.md, proposals/TRIED_AND_REJECTED.md]
+    lines:   450                # what a reader loads on demand
+    printed: 60                 # ROWS (a `- ` bullet + its continuation lines),
+                                #   not physical lines. A row wraps and its
+                                #   `-> source` is usually on a later line, so
+                                #   counters and printers must join first.
+    enforced_by: tools/check_drift.py
+  body_grammar: |               # EBNF a parser validates the markdown body against
+    body    = section{4} ;
+    section = "## " name NL item* ;
+    name    = "Current" | "Decided" | "Superseded" | "Open" ;
+    item    = "- " text NL ;
+
+distilled_thread:               # the DT — fixed shape, model-agnostic
+  fields: [thread_id, item_id, generated_ts, summarizer_model, status, reviewed_ts,
+           ABOUT, DECISIONS, BUILT, OPEN, NEXT_ACTION, MSG_RANGE]
+  status_enum: [draft, reviewed]          # only 'reviewed' counts as knowledge
+  promote: human                          # draft -> reviewed is a human act
+
+session_transit_envelope:
+  fence: "````"                 # four backticks; tilde ~~~~ if body needs four-backtick content
+  header_required: [TO, FROM]
+  header_optional: [CC, ROLE, FLUENCY, ENV-ID]
+  fluency_enum: [assume-fluent, assume-cold]
+
+read_order:                     # session start, ordered; step 3 is first-that-exists
+  - SHARED_STANDARDS.md
+  # The next three are UNSCOPED BY DESIGN -- read for every project regardless of
+  # depends_on. That exception to the scoping rule is granted against the joint
+  # budget below; if check_drift stops enforcing it, the exception lapses.
+  - kss/PRIMER.md                     # the router: where you are, what to read, what you may write
+  - kss/WORKING.md                    # SPEC 7a already says read this before the order below
+  - kss/CONSTRAINTS.md                # negative knowledge, by topic
+  - proposals/TRIED_AND_REJECTED.md   # tools actually evaluated and turned down
+  - <services inventory>        # whatever this machine uses to list what runs
+  - [<project>/STATE.md, <project>/CONTEXT.md, kss/components/<project>.md]
+  - kss/                        # doctrine, only for spec work
+
+reference_provenance:           # SPEC 7d
+  # The example below is a REAL link, deliberately. check_drift cannot tell an
+  # illustration from a claim, so a placeholder target is reported as a dead
+  # link forever -- and writing one INSIDE this comment, to explain the problem,
+  # reproduced it on the very next run. An example that resolves verifies itself
+  # and cannot rot; a made-up one is a permanent false finding.
+  syntax: markdown_link_title   # [KSS](components/kss.md "known")
+  values: [known, inferred, hoped, myth]   # the locked axis; no second vocabulary
+  qualifier_separator: ":"      # optional method: known:parsed, inferred:extracted
+  scope: [kss]                  # doctrine only, NOT per-project STATE.md
+  default_for_model_written: inferred   # promotion by a human is what sets `known`
+  dangling_is: hoped            # an intended, unwritten target is a tracked gap
+  enforced_by: tools/check_drift.py
+
+drift_register:
+  authoritative: DRIFT_REGISTER.md        # root
+  id_format: "<REPO>-DRIFT-NNN"              # e.g. KSS-DRIFT-002, APP-DRIFT-002 — prefix prevents collision
+  append_only: true
